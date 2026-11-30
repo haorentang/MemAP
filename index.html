@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory as Program (MemAP)</title>
+<meta name="description" content="Memory as Program: Should Agents Run Their Experience Instead of Rereading It? MemAP turns an agent's accumulated experience into executable programs that filter and score actions.">
+<meta property="og:title" content="Memory as Program (MemAP)">
+<meta property="og:description" content="Agents that run their experience instead of rereading it. 61.9% on WebArena with GPT-4o, 68.7% with GPT-5.">
+<meta property="og:image" content="static/images/framework.jpg">
+<link rel="icon" href="static/images/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff; --bg-soft:#f6f8fb; --bg-card:#ffffff;
+  --ink:#16202c; --ink-2:#425066; --ink-3:#6b7889;
+  --line:#e3e8ef; --line-2:#d4dbe5;
+  --accent:#d9485f; --accent-soft:#fdecef;
+  --blue:#1f4e79; --blue-soft:#e8f0f8;
+  --c-memap:#d9485f; --c-amem:#f08c4a; --c-dense:#3e8e63; --c-nesy:#5578be; --c-none:#9aa5b4;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 4px 16px rgba(16,24,40,.06);
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1319; --bg-soft:#141b23; --bg-card:#161e27;
+    --ink:#e8edf3; --ink-2:#b4bfcc; --ink-3:#8593a3;
+    --line:#26313d; --line-2:#334150;
+    --accent:#ff6b81; --accent-soft:#3a1d24;
+    --blue:#8db8e6; --blue-soft:#1a2836;
+    --c-memap:#ff6b81; --c-amem:#f5a066; --c-dense:#5fb985; --c-nesy:#7f9fe0; --c-none:#7a8696;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1319; --bg-soft:#141b23; --bg-card:#161e27;
+  --ink:#e8edf3; --ink-2:#b4bfcc; --ink-3:#8593a3;
+  --line:#26313d; --line-2:#334150;
+  --accent:#ff6b81; --accent-soft:#3a1d24;
+  --blue:#8db8e6; --blue-soft:#1a2836;
+  --c-memap:#ff6b81; --c-amem:#f5a066; --c-dense:#5fb985; --c-nesy:#7f9fe0; --c-none:#7a8696;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+.narrow{max-width:820px;margin:0 auto}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;letter-spacing:-.01em;line-height:1.2;margin:0}
+h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:10px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 14px}
+section{padding:64px 0;border-top:1px solid var(--line);scroll-margin-top:54px}
+section.soft{background:var(--bg-soft)}
+.kicker{font:600 12px/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+.lead{color:var(--ink-2);font-size:17px}
+.muted{color:var(--ink-3)}
+.center{text-align:center}
+
+/* nav */
+nav.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:20px;height:54px}
+nav.top .brand{font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px}
+nav.top .brand img{width:22px;height:22px}
+nav.top .links{display:flex;gap:18px;margin-left:auto;font-size:14px;overflow-x:auto;scrollbar-width:none}
+nav.top .links a{color:var(--ink-2);white-space:nowrap}
+#themeBtn{border:1px solid var(--line-2);background:var(--bg-card);color:var(--ink-2);border-radius:8px;width:32px;height:32px;cursor:pointer;flex:none;font-size:15px}
+
+/* hero */
+header.hero{padding:64px 0 40px;text-align:center}
+.hero h1{font-size:clamp(32px,5.4vw,56px);font-weight:700;max-width:900px;margin:0 auto}
+.hero h1 .name{color:var(--accent)}
+.hero .sub{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(18px,2.4vw,24px);color:var(--ink-2);margin:14px auto 26px;max-width:760px}
+.authors{font-size:17px;color:var(--ink);margin-bottom:6px}
+.authors span{white-space:nowrap}
+.affil{font-size:14px;color:var(--ink-3);margin-bottom:26px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px}
+.btn:hover{text-decoration:none;opacity:.88}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line-2)}
+.btn svg{width:17px;height:17px}
+
+/* stat strip */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
+.stat{background:var(--bg-card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 16px;text-align:left;box-shadow:var(--shadow)}
+.stat .v{font:700 32px/1 Inter,sans-serif;color:var(--accent);letter-spacing:-.02em}
+.stat .v small{font-size:18px;font-weight:600}
+.stat .l{font-size:13.5px;color:var(--ink-2);margin-top:8px;line-height:1.45}
+
+/* figures */
+figure{margin:28px 0 0}
+figure img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line);background:#fff}
+figcaption{font-size:14px;color:var(--ink-3);margin-top:10px;text-align:center}
+
+/* callout */
+.question{display:flex;gap:16px;align-items:flex-start;margin:26px 0;padding:18px 20px;border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:0 12px 12px 0;font-family:"Source Serif 4",Georgia,serif;font-size:19px;color:var(--ink)}
+
+/* compare cards */
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px}
+.card{background:var(--bg-card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.card .tag{display:inline-block;font:600 11.5px/1 Inter;letter-spacing:.08em;text-transform:uppercase;padding:5px 8px;border-radius:6px;margin-bottom:10px}
+.card.ctx .tag{background:var(--bg-soft);color:var(--ink-3)}
+.card.prog{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.card.prog .tag{background:var(--accent-soft);color:var(--accent)}
+.card ul{margin:8px 0 0;padding-left:18px;color:var(--ink-2);font-size:15px}
+.card li{margin:4px 0}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+.step{background:var(--bg-card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.step .n{font:700 13px/1 JetBrains Mono,monospace;color:var(--accent);margin-bottom:10px}
+.step p{font-size:15px;color:var(--ink-2);margin:0}
+.programs{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pg{border:1px dashed var(--line-2);border-radius:10px;padding:12px;font-size:13.5px;color:var(--ink-2);background:var(--bg-soft)}
+.pg code{font:600 13px JetBrains Mono,monospace;color:var(--blue);display:block;margin-bottom:4px}
+
+.def{margin-top:28px;border:1px solid color-mix(in srgb,var(--blue) 45%,var(--line));border-radius:12px;overflow:hidden;background:var(--blue-soft)}
+.def .t{background:var(--blue);color:var(--bg);font:600 13px Inter;padding:8px 16px}
+.def .b{padding:16px 18px;font-size:15.5px;color:var(--ink)}
+.def .eq{font-family:"Source Serif 4",Georgia,serif;font-size:19px;text-align:center;margin:12px 0;overflow-x:auto;white-space:nowrap}
+
+/* tables */
+.tbl-wrap{overflow-x:auto;margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--bg-card);box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:center;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;color:var(--ink-2);background:var(--bg-soft);border-bottom:1px solid var(--line)}
+tbody td{border-bottom:1px solid var(--line)}
+tbody tr:last-child td{border-bottom:none}
+tr.grp td{background:var(--bg-soft);color:var(--ink-3);font:600 12px Inter;letter-spacing:.08em;text-transform:uppercase;text-align:left}
+tr.ours td{background:var(--accent-soft);font-weight:600}
+td.best{font-weight:700;color:var(--accent)}
+.bb{display:inline-block;font-size:11.5px;padding:2px 7px;border-radius:999px;background:var(--bg-soft);color:var(--ink-3);border:1px solid var(--line)}
+.bb.g5{background:var(--blue-soft);color:var(--blue);border-color:transparent}
+.note{font-size:13px;color:var(--ink-3);margin-top:10px}
+.filter{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--bg-card);margin-top:18px}
+.filter button{border:0;background:transparent;color:var(--ink-2);font:500 13.5px Inter;padding:6px 14px;border-radius:999px;cursor:pointer}
+.filter button.on{background:var(--ink);color:var(--bg)}
+
+/* charts */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px}
+.chart-card{background:var(--bg-card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.chart-card h3{font-size:18px}
+.chart-card .d{font-size:14px;color:var(--ink-3);margin-bottom:12px}
+.chart{position:relative;height:300px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink-2);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+.takeaway{margin-top:14px;font-size:15px;color:var(--ink-2)}
+.takeaway b{color:var(--ink)}
+
+/* bar lists (ablation) */
+.bars{margin-top:8px}
+.bar{display:grid;grid-template-columns:200px 1fr 54px;align-items:center;gap:12px;margin:9px 0;font-size:14px}
+.bar .lbl{color:var(--ink-2)}
+.bar .track,.bar .fill{display:block}
+.bar .track{height:22px;background:var(--bg-soft);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;border-radius:6px;background:var(--c-none);width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.bar.ours .fill{background:var(--c-memap)}
+.bar.ours .lbl{color:var(--ink);font-weight:600}
+.bar .val{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:24px}
+.mini .card h3{font-size:16px;font-family:Inter,sans-serif;font-weight:600}
+.mini .big{font:700 28px/1.1 Inter;color:var(--accent);margin:6px 0 4px}
+.mini .card p{font-size:13.5px;color:var(--ink-2);margin:0}
+
+pre.bib{background:var(--bg-soft);border:1px solid var(--line);border-radius:12px;padding:18px;overflow-x:auto;font:13.5px/1.6 JetBrains Mono,monospace;color:var(--ink);position:relative}
+#copyBib{position:absolute;top:10px;right:10px;border:1px solid var(--line-2);background:var(--bg-card);color:var(--ink-2);font:500 12px Inter;padding:5px 10px;border-radius:7px;cursor:pointer}
+
+footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink-3);text-align:center}
+
+@media (max-width:860px){
+  .stats,.mini{grid-template-columns:1fr 1fr}
+  .steps,.cmp,.grid2{grid-template-columns:1fr}
+  .programs{grid-template-columns:1fr 1fr}
+  nav.top .links{display:none}
+  nav.top #themeBtn{margin-left:auto}
+}
+@media (max-width:520px){
+  section{padding:48px 0}
+  .bar{grid-template-columns:120px 1fr 46px;font-size:13px}
+  .stat .v{font-size:26px}
+  .chart{height:260px}
+}
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="static/images/icon.png" alt="">MemAP</a>
+    <div class="links">
+      <a href="#idea">Idea</a>
+      <a href="#method">Method</a>
+      <a href="#results">WebArena</a>
+      <a href="#analysis">Analysis</a>
+      <a href="#transfer">Transfer</a>
+      <a href="#ablation">Ablation</a>
+      <a href="#citation">Citation</a>
+    </div>
+    <button id="themeBtn" aria-label="Toggle color theme" title="Toggle theme">◐</button>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <h1><span class="name">Memory as Program</span>: Should Agents Run Their Experience Instead of Rereading It?</h1>
+    <p class="sub">MemAP turns an LLM agent's accumulated experience into executable programs that decide which actions are admissible and how much each one is worth.</p>
+    <div class="authors">
+      <span>Tianyi Tang</span>, <span>Yuyang Li</span>, <span>Jie-Jing Shao</span>, <span>Ivor Tsang</span>, <span>Haiyan Yin</span>
+    </div>
+    <div class="affil"><!-- TODO: affiliations --></div>
+    <div class="btns">
+      <!-- TODO: replace href with the paper link -->
+      <a class="btn" href="#" aria-disabled="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+        Paper
+      </a>
+      <!-- TODO: replace href with the public code repository -->
+      <a class="btn" href="#" aria-disabled="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
+        Code
+      </a>
+      <a class="btn ghost" href="#citation">BibTeX</a>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="v">61.9<small>%</small></div><div class="l">WebArena success with GPT-4o, highest among the memory-based agents compared</div></div>
+      <div class="stat"><div class="v">68.7<small>%</small></div><div class="l">WebArena success with GPT-5, improving all six domains</div></div>
+      <div class="stat"><div class="v">2&times;</div><div class="l">A-MEM's Hit@5 at the largest memory size (2,325 experiences)</div></div>
+      <div class="stat"><div class="v">0.3<small>%</small></div><div class="l">repeated-error rate with oracle failure memory (A-MEM: 10.6%)</div></div>
+    </div>
+  </div>
+</header>
+
+<section id="idea">
+  <div class="wrap narrow">
+    <div class="kicker">The idea</div>
+    <h2>Memory as context vs. memory as control</h2>
+    <p class="lead">Most agent memories, whether consolidated facts, distilled reasoning patterns or reusable workflows, reach the policy the same way: they are pasted into the prompt and the model decides what they mean. That memory can <em>inform</em> a decision, but it never says which actions are allowed or how competing candidates should be ranked.</p>
+    <p class="lead">MemAP keeps every step the agent has taken as a structured record and runs programs over those records at each decision. A recorded failure removes the action from the candidate set; recorded returns become an explicit action value. The model no longer has to re-derive these implications every time it rereads its memory.</p>
+
+    <div class="question">
+      <div>How can an agent turn memory into <b>an evolving program</b> whose execution directly shapes the decision rule through admissibility constraints and action values?</div>
+    </div>
+  </div>
+  <div class="wrap">
+    <figure>
+      <img src="static/images/context_vs_program.jpg" alt="Left: traditional memory, where the agent writes to and reads from memory and memory has no direct effect on the environment. Right: Memory as Program, where memory is parsed into a relation graph and composed into a program that the agent calls; the program gates the policy and evolves with feedback." loading="lazy">
+      <figcaption>(a) Traditional memory is reread as context. (b) MemAP parses experience, composes it into programs the agent calls at decision time, and evolves them with feedback.</figcaption>
+    </figure>
+    <div class="cmp">
+      <div class="card ctx">
+        <span class="tag">Memory as context</span>
+        <h3>Advisory</h3>
+        <ul>
+          <li>Retrieved records are placed in the prompt</li>
+          <li>The model can override a recorded failure</li>
+          <li>Retrieval by surface similarity degrades as memory grows</li>
+          <li>Its effect on a decision is implicit</li>
+        </ul>
+      </div>
+      <div class="card prog">
+        <span class="tag">Memory as program</span>
+        <h3>Binding</h3>
+        <ul>
+          <li>Records are typed relational structures that programs query</li>
+          <li>Inadmissible actions are filtered before selection</li>
+          <li>Structural transferability selects records and weights their returns</li>
+          <li>Every exclusion and score traces back to its supporting records</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="method" class="soft">
+  <div class="wrap">
+    <div class="narrow">
+      <div class="kicker">Method</div>
+      <h2>Compose, execute, evolve</h2>
+      <p class="lead">Every interaction step is stored as a record &lang;state, task, action, return, admissibility&rang;. A parser maps each context into a typed relational graph of entities, types and predicates, the shared symbolic interface that all programs read from.</p>
+    </div>
+    <figure>
+      <img src="static/images/framework.jpg" alt="MemAP framework: Parse and Compose turns historical experience into a memory bank and relation graph; Memory as Program runs Retrieve, Constraint and Value programs; the Control Policy filters inadmissible actions, scores the rest, and exploits or explores; feedback writes memory and evolves program state." loading="lazy">
+      <figcaption>Overview of MemAP on a shopping example (“buy a snack that costs $20 or less”).</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step"><div class="n">01 / COMPOSE</div><h3>Programmable memory</h3><p>Raw traces become typed records and transfer relations. A step taken on one page can be matched to a structurally similar context on another page, or another website.</p></div>
+      <div class="step"><div class="n">02 / EXECUTE</div><h3>Program-induced policy</h3><p>Retrieval, constraint and value programs filter and score the base agent's candidate actions. The agent exploits the highest-valued admissible action when return support is strong and explores less-covered actions otherwise.</p></div>
+      <div class="step"><div class="n">03 / EVOLVE</div><h3>Program-state updates</h3><p>Feedback updates memory records, transfer relations, and retrieval and exploitation thresholds. The function definitions stay fixed, so no rewriting or training is needed.</p></div>
+    </div>
+
+    <div class="programs">
+      <div class="pg"><code>𝓕<sub>R</sub> Retrieve</code>Keeps records whose structure transfers to the current context (similarity ≥ τ<sub>sim</sub>).</div>
+      <div class="pg"><code>𝓕<sub>C</sub> Constraint</code>Removes actions recorded as inadmissible in the same symbolic context.</div>
+      <div class="pg"><code>𝓕<sub>V</sub> Value</code>Return-grounded action value, weighted by transferability.</div>
+      <div class="pg"><code>𝓕<sub>N</sub> Novelty</code>Guides exploration when max 𝓕<sub>V</sub> &lt; τ<sub>R</sub>.</div>
+    </div>
+
+    <div class="def narrow">
+      <div class="t">Definition: Memory as Program</div>
+      <div class="b">
+        Given accumulated memory 𝓜<sub>t</sub>, a memory program is a family of executable functions 𝓕<sub>Φ<sub>t</sub></sub> configured by an agent-maintained program state Φ<sub>t</sub> that governs how 𝓜<sub>t</sub> is queried and applied:
+        <div class="eq">Φ<sub>t</sub> ↦ 𝓕<sub>Φ<sub>t</sub></sub> &nbsp;&nbsp;⟹&nbsp;&nbsp; 𝓕<sub>Φ<sub>t</sub></sub> : (x<sub>t</sub>, π<sub>θ</sub>) ↦ π<sub>θ,Φ<sub>t</sub></sub>(· | x<sub>t</sub>)</div>
+        Execution feedback updates Φ<sub>t</sub>, so later decisions run functions built from the updated state.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <div class="narrow">
+      <div class="kicker">Main results</div>
+      <h2>WebArena (812 tasks)</h2>
+      <p class="lead">Success rate (%) under the standard WebArena evaluator. With the same GPT-4o backbone, the memory-based baselines reach 27.7&ndash;36.7%. MemAP reaches 61.9%, and 68.7% with GPT-5. With GPT-4o it also beats WALT, a multi-agent system that uses GPT-5.</p>
+    </div>
+    <div class="filter" role="tablist" aria-label="Filter baselines">
+      <button class="on" data-f="all">All methods</button>
+      <button data-f="memory">Memory-augmented</button>
+      <button data-f="single">Single-agent</button>
+      <button data-f="multi">Multi-agent</button>
+    </div>
+    <div class="tbl-wrap">
+      <table id="mainTable">
+        <thead><tr><th>Method</th><th>Backbone</th><th>Shopping</th><th>Admin</th><th>Reddit</th><th>GitLab</th><th>Map</th><th>Cross</th><th>Avg.</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note">† Evaluated under our GPT-4o configuration; other baseline numbers are taken from the cited papers. WebDART and CER report only four and five domains, so their averages don't cover the full task split. On WebArena-Lite with GPT-5, MemAP reaches 62.4%, against 49.1% for NesyProAct and 49.7% for NSI.</p>
+  </div>
+</section>
+
+<section id="analysis" class="soft">
+  <div class="wrap">
+    <div class="narrow">
+      <div class="kicker">Analysis</div>
+      <h2>Where the advantage comes from</h2>
+      <p class="lead">Two controlled probes separate <em>retrieving</em> the right experience from <em>using</em> it.</p>
+    </div>
+    <div class="grid2">
+      <div class="chart-card">
+        <h3>Retrieval holds up as memory grows</h3>
+        <div class="d">Hit@5 for a transferable precedent while the bank grows from 59 to 2,325 experiences with distractors. Shaded bands are 95% CIs.</div>
+        <div class="chart"><canvas id="scaleChart" aria-label="Line chart of Hit@5 vs memory size"></canvas></div>
+        <div class="legend" id="scaleLegend"></div>
+        <p class="takeaway">MemAP loses <b>14pp</b>, dense retrieval <b>29pp</b> and A-MEM <b>35pp</b>. At the largest size MemAP is 33pp above dense retrieval and has <b>2&times;</b> A-MEM's Hit@5.</p>
+      </div>
+      <div class="chart-card">
+        <h3>Recorded failures are not repeated</h3>
+        <div class="d">Repeated-error rate with the same oracle failure memory, at 62 WebArena GitLab decision points and the 17 points where the memory-free agent prefers the failed action.</div>
+        <div class="chart"><canvas id="rerChart" aria-label="Bar chart of repeated-error rate"></canvas></div>
+        <div class="legend" id="rerLegend"></div>
+        <p class="takeaway">On prior-conflict points A-MEM still repeats the failure <b>30.6%</b> of the time and MemAP <b>1.2%</b>. In MemAP, a recorded failure changes the decision itself instead of being advice the policy can ignore.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="transfer">
+  <div class="wrap">
+    <div class="narrow">
+      <div class="kicker">Generalization</div>
+      <h2>Reusing memory on real websites</h2>
+      <p class="lead">Memory is built on WebArena-Lite Shopping and held fixed. The agent (GPT-4o) is then run on held-out real websites whose layouts it has never seen.</p>
+    </div>
+    <div class="tbl-wrap narrow">
+      <table>
+        <thead>
+          <tr><th rowspan="2">Method</th><th colspan="2">Amazon (39 tasks)</th><th colspan="2">Target (36 tasks)</th></tr>
+          <tr><th>SR (%) ↑</th><th>Steps ↓</th><th>SR (%) ↑</th><th>Steps ↓</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>No memory</td><td>5.1</td><td>15.2</td><td>13.9</td><td>16.0</td></tr>
+          <tr><td>A-MEM</td><td>15.4</td><td>14.0</td><td>11.1</td><td>15.4</td></tr>
+          <tr><td>NesyProAct</td><td>12.8</td><td>13.6</td><td>13.9</td><td>16.4</td></tr>
+          <tr class="ours"><td>MemAP</td><td class="best">25.6</td><td class="best">12.8</td><td class="best">19.4</td><td class="best">12.2</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note center">Steps are averaged over successful trajectories.</p>
+    <div class="narrow" style="margin-top:22px">
+      <p class="lead">A-MEM helps on Amazon but falls 2.8pp below the no-memory agent on Target, so having source-site experience does not by itself make transfer positive. MemAP stays above the no-memory agent on both sites and its successful runs are shorter.</p>
+    </div>
+    <div class="tbl-wrap narrow">
+      <table>
+        <thead><tr><th>Online-Mind2Web (GPT-4o, WebJudge)</th><th>Easy (80)</th><th>Medium (143)</th><th>Hard (77)</th><th>All (300)</th></tr></thead>
+        <tbody>
+          <tr><td>ASI</td><td>30.0</td><td>14.0</td><td>5.2</td><td>16.0</td></tr>
+          <tr><td>NesyProAct</td><td>51.3</td><td>24.5</td><td>6.5</td><td>27.0</td></tr>
+          <tr class="ours"><td>MemAP</td><td class="best">55.0</td><td class="best">32.2</td><td class="best">9.1</td><td class="best">32.3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note center">300 open-ended tasks on 136 live websites. MemAP starts from an empty memory.</p>
+  </div>
+</section>
+
+<section id="ablation" class="soft">
+  <div class="wrap">
+    <div class="narrow">
+      <div class="kicker">Ablation</div>
+      <h2>Every program matters, and execution beats context</h2>
+      <p class="lead">Controlled ablations on WebArena-Lite with GPT-4o. All variants share the backbone, action space, planner and outer loop.</p>
+    </div>
+    <div class="grid2">
+      <div class="chart-card">
+        <h3>Success rate (%)</h3>
+        <div class="bars" id="ablBars"></div>
+      </div>
+      <div class="chart-card">
+        <h3>What the ablations show</h3>
+        <ul style="padding-left:18px;color:var(--ink-2);font-size:15px;margin:8px 0 0">
+          <li style="margin:8px 0"><b style="color:var(--ink)">Structural retrieval is part of control.</b> Swapping it for embedding retrieval, with scoring unchanged, costs 26.1pp.</li>
+          <li style="margin:8px 0"><b style="color:var(--ink)">Constraints and values are complementary.</b> Together they add 30.6pp, more than the sum of their separate gains (13.6pp + 7.2pp). Simply blocking every previously failed action on the same page gives only 18.2%.</li>
+          <li style="margin:8px 0"><b style="color:var(--ink)">Program state should evolve.</b> Freezing transfer weights and thresholds costs 24.4pp.</li>
+          <li style="margin:8px 0"><b style="color:var(--ink)">Running beats rereading.</b> Given the same structured information and told to apply it in context, the LLM reaches 29.1%, 28.8pp below MemAP.</li>
+          <li style="margin:8px 0"><b style="color:var(--ink)">Self-repair.</b> With the admissibility labels behind every critical decision deliberately corrupted, reflection brings success back from 23.3% to 88.3% within three rounds.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mini">
+      <div class="card"><h3>Tokens per solved task</h3><div class="big">125.1k</div><p>Lowest among compared methods (A-MEM 218.5k, NesyProAct 242.4k, ReAct 472.0k).</p></div>
+      <div class="card"><h3>Weaker helper models</h3><div class="big">45.5%</div><p>With GPT-4o-mini as parser and reflection model, still above every variant that removes a component.</p></div>
+      <div class="card"><h3>Corrupted memory repaired</h3><div class="big">89.5%</div><p>of deliberately corrupted admissibility labels are corrected by reflection within three rounds.</p></div>
+      <div class="card"><h3>No training</h3><div class="big">0</div><p>gradient updates. Programs are built from the agent's own trajectories with no domain model.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="citation">
+  <div class="wrap narrow">
+    <div class="kicker">Citation</div>
+    <h2>BibTeX</h2>
+<pre class="bib"><button id="copyBib">Copy</button><code id="bibText">@article{tang2026memap,
+  title   = {Memory as Program: Should Agents Run Their Experience
+             Instead of Rereading It?},
+  author  = {Tang, Tianyi and Li, Yuyang and Shao, Jie-Jing and
+             Tsang, Ivor and Yin, Haiyan},
+  year    = {2026}
+}</code></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Memory as Program (MemAP)</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function(){
+  /* ---------- theme ---------- */
+  const root=document.documentElement;
+  try{const t=localStorage.getItem('memap-theme'); if(t) root.setAttribute('data-theme',t);}catch(e){}
+  document.getElementById('themeBtn').addEventListener('click',()=>{
+    const dark = root.getAttribute('data-theme')==='dark' ||
+      (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    const next = dark?'light':'dark';
+    root.setAttribute('data-theme',next);
+    try{localStorage.setItem('memap-theme',next);}catch(e){}
+    drawCharts();
+  });
+
+  /* ---------- main table ---------- */
+  const G4='GPT-4o', G5='GPT-5';
+  const rows=[
+    ['single','Single-agent systems'],
+    ['single','ReAct',G4,[13.9,10.4,6.6,15.0,15.6,8.3,12.3]],
+    ['single','Tree Search',G4,[27.8,16.5,11.3,13.9,26.6,16.7,19.2]],
+    ['single','Branch-and-Browse',G4,[34.6,26.4,50.9,36.7,46.8,18.8,35.8]],
+    ['single','API-Based Agent',G4,[25.7,41.2,51.9,44.4,45.9,16.7,38.9]],
+    ['single','Plan-MCTS',G4,[43.6,40.5,54.1,33.7,24.6,null,39.2]],
+    ['single','AgentOccam',G4,[33.7,46.7,60.4,44.4,40.4,25.0,42.9]],
+    ['single','WebDART',G4,[36.0,41.2,67.9,47.2,null,null,48.1]],
+    ['single','WebOperator',G4,[49.2,55.0,76.4,52.8,55.2,31.3,54.6]],
+    ['single','WebNavigator',G4,[44.4,48.6,73.6,42.2,51.4,50.0,49.9]],
+    ['multi','Multi-agent systems'],
+    ['multi','WebPilot',G4,[36.9,24.7,65.1,39.4,33.9,null,37.2]],
+    ['multi','WALT',G5,[41.2,56.2,48.5,57.0,58.7,20.8,50.1]],
+    ['memory','Memory-augmented agents'],
+    ['memory','A-MEM†',G4,[36.9,19.8,15.1,22.8,50.5,16.7,27.7]],
+    ['memory','ASI†',G4,[31.6,33.2,32.6,28.9,22.5,16.7,29.4]],
+    ['memory','SkillWeaver',G4,[27.2,25.8,50.0,22.2,33.9,null,29.8]],
+    ['memory','AWM',G4,[32.1,29.1,54.7,35.0,42.2,18.8,35.5]],
+    ['memory','CER',G4,[32.8,41.2,41.2,37.2,30.4,null,36.7]],
+    ['memory','NesyProAct',G4,[58.1,47.6,85.8,56.7,55.0,41.7,58.2]],
+    ['ours','MemAP (ours)',G4,[63.1,59.3,77.4,57.8,59.6,52.1,61.9]],
+    ['ours','MemAP (ours)',G5,[69.5,68.7,81.1,60.0,75.2,56.3,68.7]],
+  ];
+  // column-wise best across all rows
+  const best=[0,1,2,3,4,5,6].map(i=>Math.max(...rows.filter(r=>r[3]).map(r=>r[3][i]??-1)));
+  const tb=document.querySelector('#mainTable tbody');
+  function renderTable(f){
+    tb.innerHTML='';
+    rows.forEach(r=>{
+      if(f!=='all' && r[0]!==f && r[0]!=='ours') return;
+      const tr=document.createElement('tr');
+      if(r.length===2){tr.className='grp';tr.innerHTML=`<td colspan="9">${r[1]}</td>`;}
+      else{
+        if(r[0]==='ours') tr.className='ours';
+        const bb=`<span class="bb ${r[2]===G5?'g5':''}">${r[2]}</span>`;
+        tr.innerHTML=`<td>${r[1]}</td><td>${bb}</td>`+r[3].map((v,i)=>
+          `<td class="${v===best[i]?'best':''}">${v==null?'&ndash;':v.toFixed(1)}</td>`).join('');
+      }
+      tb.appendChild(tr);
+    });
+  }
+  renderTable('all');
+  document.querySelectorAll('.filter button').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('.filter button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); renderTable(b.dataset.f);
+  }));
+
+  /* ---------- ablation bars ---------- */
+  const abl=[['MemAP (full)',57.9,true],['w/o programmatic scoring',40.9],['w/o programmatic constraint',34.5],
+    ['w/o programmatic evolution',33.5],['w/o programmatic retrieval',31.8],['Memory as context',22.7],['No memory',11.5]];
+  const ab=document.getElementById('ablBars');
+  ab.innerHTML=abl.map(a=>`<div class="bar ${a[2]?'ours':''}"><span class="lbl">${a[0]}</span><span class="track"><span class="fill" data-w="${a[1]/60*100}"></span></span><span class="val">${a[1].toFixed(1)}</span></div>`).join('');
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){
+    e.target.querySelectorAll('.fill').forEach(f=>f.style.width=f.dataset.w+'%'); io.disconnect();}}),{threshold:.3});
+  io.observe(ab);
+
+  /* ---------- charts ---------- */
+  const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+  const X=[59,72.6,86.4,114.8,171.6,283.9,508.8,959.1,1413.5,1869.4,2324.6];
+  const S={
+    'MemAP':{v:'--c-memap',hit:[.977,.961,.953,.941,.923,.909,.899,.891,.880,.859,.840],lo:[.932,.905,.894,.874,.845,.824,.809,.802,.789,.766,.739],hi:[1,1,.998,.993,.986,.977,.973,.969,.961,.949,.936]},
+    'Dense RAG':{v:'--c-dense',hit:[.795,.777,.768,.747,.726,.685,.639,.583,.547,.519,.506],lo:[.682,.653,.643,.617,.594,.552,.501,.443,.405,.375,.364],hi:[.909,.885,.880,.864,.848,.805,.766,.716,.681,.659,.644]},
+    'A-MEM':{v:'--c-amem',hit:[.773,.764,.753,.739,.708,.666,.608,.534,.489,.444,.417],lo:[.636,.630,.620,.605,.576,.538,.480,.402,.356,.310,.283],hi:[.886,.880,.868,.851,.825,.785,.730,.661,.617,.578,.552]},
+  };
+  const NESY={x:[59,283.9,959.1,2324.6],hit:[.227,.232,.223,.223]};
+  let c1,c2;
+  function alpha(hex,a){const h=hex.replace('#','');const n=parseInt(h,16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+  function drawCharts(){
+    if(!window.Chart) return;
+    c1&&c1.destroy(); c2&&c2.destroy();
+    const ink2=css('--ink-2'), ink3=css('--ink-3'), line=css('--line');
+    Chart.defaults.font.family='Inter, system-ui, sans-serif';
+    Chart.defaults.color=ink3;
+    const ds=[];
+    Object.entries(S).forEach(([name,d])=>{
+      const c=css(d.v);
+      ds.push({label:name+' hi',data:X.map((x,i)=>({x,y:d.hi[i]})),borderWidth:0,pointRadius:0,fill:false,backgroundColor:'transparent'});
+      ds.push({label:name+' lo',data:X.map((x,i)=>({x,y:d.lo[i]})),borderWidth:0,pointRadius:0,fill:'-1',backgroundColor:alpha(c,.13)});
+      ds.push({label:name,data:X.map((x,i)=>({x,y:d.hit[i]})),borderColor:c,backgroundColor:c,borderWidth:2.4,pointRadius:3.5,pointBorderColor:css('--bg-card'),pointBorderWidth:1,tension:.25,fill:false});
+    });
+    const nc=css('--c-nesy');
+    ds.push({label:'NesyProAct',data:NESY.x.map((x,i)=>({x,y:NESY.hit[i]})),borderColor:nc,backgroundColor:nc,borderWidth:2.4,borderDash:[5,4],pointRadius:3.5,fill:false});
+    c1=new Chart(document.getElementById('scaleChart'),{type:'line',data:{datasets:ds},options:{
+      maintainAspectRatio:false,animation:{duration:600},
+      interaction:{mode:'nearest',intersect:false},
+      plugins:{legend:{display:false},tooltip:{filter:i=>!/ (hi|lo)$/.test(i.dataset.label),
+        callbacks:{title:it=>Math.round(it[0].parsed.x)+' experiences',label:i=>` ${i.dataset.label}: ${i.parsed.y.toFixed(3)}`}}},
+      scales:{x:{type:'logarithmic',min:50,max:2600,title:{display:true,text:'Memory size (experiences, log scale)',color:ink3},
+        grid:{color:line},afterBuildTicks:ax=>{ax.ticks=[50,100,200,500,1000,2000].map(v=>({value:v}));},
+        ticks:{color:ink3,maxRotation:0,autoSkip:false,callback:v=>v}},
+        y:{min:0,max:1,title:{display:true,text:'Hit@5',color:ink3},grid:{color:line},ticks:{color:ink3}}}}});
+    document.getElementById('scaleLegend').innerHTML=[['MemAP','--c-memap'],['Dense RAG','--c-dense'],['A-MEM','--c-amem'],['NesyProAct','--c-nesy']]
+      .map(([n,v])=>`<span><i style="background:${css(v)}"></i>${n}</span>`).join('');
+
+    const M=[['No memory','--c-none',[26.8,96.5]],['A-MEM','--c-amem',[10.6,30.6]],['NesyProAct','--c-nesy',[4.2,15.3]],['MemAP','--c-memap',[0.3,1.2]]];
+    c2=new Chart(document.getElementById('rerChart'),{type:'bar',data:{labels:['All points (n=62)','Prior-conflict (n=17)'],
+      datasets:M.map(([n,v,d])=>({label:n,data:d,backgroundColor:css(v),borderRadius:4,maxBarThickness:38}))},
+      options:{maintainAspectRatio:false,animation:{duration:600},
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:i=>` ${i.dataset.label}: ${i.parsed.y.toFixed(1)}%`}}},
+        scales:{x:{grid:{display:false},ticks:{color:ink2}},y:{min:0,max:100,title:{display:true,text:'Repeated-error rate (%)',color:ink3},grid:{color:line},ticks:{color:ink3}}}},
+      plugins:[{id:'vals',afterDatasetsDraw(ch){const {ctx}=ch;ctx.save();ctx.font='600 11px Inter, sans-serif';ctx.fillStyle=ink2;ctx.textAlign='center';
+        ch.data.datasets.forEach((d,di)=>ch.getDatasetMeta(di).data.forEach((b,i)=>ctx.fillText(d.data[i].toFixed(1),b.x,b.y-5)));ctx.restore();}}]});
+    document.getElementById('rerLegend').innerHTML=M.map(([n,v])=>`<span><i style="background:${css(v)}"></i>${n}</span>`).join('');
+  }
+  drawCharts();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawCharts);
+
+  /* ---------- bibtex copy ---------- */
+  document.getElementById('copyBib').addEventListener('click',e=>{
+    const t=document.getElementById('bibText').textContent;
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy',1500);}).catch(()=>{});
+  });
+})();
+</script>
+</body>
+</html>
